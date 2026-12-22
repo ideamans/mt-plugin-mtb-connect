@@ -1,0 +1,10 @@
+#!/bin/bash
+# mtb がブラウザを開く代わりに、Playwright で許可画面を撮って [許可する] を押す（ブラウザ方式の撮影）。
+# mtb の端末が閉じても止まらないよう、新しいセッションに切り離して動かす（nohup だけでは Chrome が道連れになる）
+cd "$(dirname "$0")/.." || exit 1
+python3 -c 'import os,sys
+if os.fork() == 0:
+    os.setsid()
+    fd = os.open("out/browser.log", os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+    os.dup2(fd, 1); os.dup2(fd, 2); os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    os.execvp("node", ["node", "browser.mjs", "approve", sys.argv[1], os.environ.get("SHOT_NAME", "browser")])' "$1"

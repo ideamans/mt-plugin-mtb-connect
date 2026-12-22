@@ -1,0 +1,63 @@
+<mt:setvarblock name="page_title"><__trans phrase="Connect mtb to Movable Type"></mt:setvarblock>
+<mt:setvar name="screen_id" value="mtb-connect-authorize">
+
+<mt:setvarblock name="page_content">
+<div id="mtb-connect">
+<mt:if name="error">
+  <div class="alert alert-danger" role="alert"><mt:var name="error" escape="html"></div>
+
+<mt:elseif name="code">
+  <div class="alert alert-success" role="status"><__trans phrase="Approved. Paste this code into mtb."></div>
+  <div class="input-group mb-2">
+    <input type="text" class="form-control text-monospace" id="mtb-connect-code" value="<mt:var name="code" escape="html">" readonly="readonly" onfocus="this.select()" style="font-family: monospace; font-size: 1.1rem">
+    <div class="input-group-append">
+      <button type="button" class="btn btn-primary" id="mtb-connect-copy" onclick="mtbConnectCopy()"><__trans phrase="Copy"></button>
+    </div>
+  </div>
+  <p class="text-muted"><__trans phrase="Paste this code only into the mtb you ran yourself. Do not give it to anyone: whoever has it can use Movable Type as you." ><br><__trans phrase="The code expires in [_1] minutes and can be used only once." params="<mt:var name="code_ttl_min">"></p>
+  <script>
+  function mtbConnectCopy() {
+    var el = document.getElementById('mtb-connect-code');
+    var done = function () { document.getElementById('mtb-connect-copy').textContent = '<__trans phrase="Copied" escape="js">'; };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(el.value).then(done); }
+    else { el.select(); document.execCommand('copy'); done(); }
+  }
+  </script>
+
+<mt:elseif name="canceled">
+  <div class="alert alert-info" role="status"><__trans phrase="Canceled. mtb was not connected. You can close this window."></div>
+
+<mt:else>
+  <p><__trans phrase="mtb is asking to connect to this Movable Type as you."></p>
+  <div class="card mb-3 text-center"><div class="card-body">
+    <div class="text-muted small"><__trans phrase="Confirmation code"></div>
+    <!-- 色は mtb の端末の札と同じ（mtb の internal/prompt/theme.go の VerifyCode*）。片方だけ変えない -->
+    <div><span style="display: inline-block; background: #FFD33D; color: #1F2328; border-radius: .25rem; padding: .1em .5em; font-family: monospace; font-size: 2rem; letter-spacing: .15em; font-weight: bold"><mt:var name="verify_code" escape="html"></span></div>
+    <div class="small"><__trans phrase="Approve only if mtb shows the same code."></div>
+  </div></div>
+  <table class="table">
+    <tbody>
+      <tr><th scope="row" style="width: 12rem"><__trans phrase="Signed-in user"></th><td><mt:var name="user_name" escape="html"><mt:if name="user_nickname"> (<mt:var name="user_nickname" escape="html">)</mt:if></td></tr>
+      <tr><th scope="row"><__trans phrase="Computer"></th><td><mt:var name="client" escape="html"></td></tr>
+      <tr><th scope="row"><__trans phrase="How it connects"></th><td><mt:if name="external_host"><__trans phrase="The connection code is sent to this site:"> <strong><mt:var name="external_host" escape="html"></strong><mt:elseif name="loopback"><__trans phrase="mtb receives the result in your browser on this computer."><mt:else><__trans phrase="A code is shown after you approve. Paste it into mtb."></mt:if></td></tr>
+    </tbody>
+  </table>
+  <p><__trans phrase="mtb will be able to do through the Data API everything you can do in Movable Type, until you sign out with mtb auth logout."></p>
+  <div class="alert alert-warning" role="alert"><__trans phrase="Approve only if you started this yourself just now with mtb. If someone sent you this link, do not approve it."></div>
+  <form method="post" action="<mt:var name="script_url">">
+    <input type="hidden" name="__mode" value="mtb_connect_authorize">
+    <input type="hidden" name="magic_token" value="<mt:var name="magic_token">">
+    <input type="hidden" name="client" value="<mt:var name="client" escape="html">">
+    <input type="hidden" name="callback" value="<mt:var name="callback" escape="html">">
+    <input type="hidden" name="state" value="<mt:var name="state" escape="html">">
+    <input type="hidden" name="code_challenge" value="<mt:var name="code_challenge" escape="html">">
+    <input type="hidden" name="code_challenge_method" value="<mt:var name="code_challenge_method" escape="html">">
+    <button type="submit" name="approve" value="1" class="btn btn-primary"><__trans phrase="Approve"></button>
+    <button type="submit" name="cancel" value="1" class="btn btn-default"><__trans phrase="Cancel"></button>
+  </form>
+</mt:if>
+</div>
+</mt:setvarblock>
+
+<mt:include name="layout/chromeless.tmpl">
+<mt:var name="layout">

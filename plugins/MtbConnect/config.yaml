@@ -1,0 +1,75 @@
+id: MtbConnect
+name: mtb Connect
+key: MtbConnect
+version: 0.1.0
+description: '<__trans phrase="Connects mtb (Movable Type Builder CLI) to this Movable Type from the admin screen: sign in, approve, and mtb is signed in. No Web Services Password is needed. Requires Movable Type 9 or later.">'
+author_name: ideaman's Inc.
+author_link: https://www.ideamans.com/
+plugin_link: https://github.com/ideamans/mt-plugin-mtb-connect
+
+# MT 9 未満では何も登録しない（エンドポイントも画面も）。説明文だけを「MT 9 以上に上げてください」に替える。
+# 判定と登録の中身は lib/MtbConnect/Plugin.pm（applications をコードで返す）。
+# （applications そのものをコードにすると、MT 本体がハッシュとして読む箇所で落ちる。1段下をコードにする）
+applications:
+  cms: $MtbConnect::MtbConnect::Plugin::cms_app
+
+# 使えるユーザー。all_users が 1（既定）なら絞らない。allowed_users はサインイン名（改行区切り）で、
+# 保存のときに ID（allowed_user_ids）に直して照合する（名前の付け替えでなりすませないように）
+settings:
+  all_users:
+    default: 1
+    scope: system
+  allowed_users:
+    scope: system
+  # Data API の URL。空なら MT の設定（CGIPath・DataAPIScript）から求める。許可した利用者に、引き換えの応答で渡す
+  data_api_url:
+    scope: system
+  # 許可する戻り先（Web サービスの callback）。1行に1つ・完全一致
+  allowed_callbacks:
+    scope: system
+system_config_template:
+  code: $MtbConnect::MtbConnect::Settings::config_template
+
+callbacks:
+  save_config_filter.MtbConnect: $MtbConnect::MtbConnect::Settings::save_config_filter
+
+l10n_lexicon:
+  ja:
+    "Connects mtb (Movable Type Builder CLI) to this Movable Type from the admin screen: sign in, approve, and mtb is signed in. No Web Services Password is needed. Requires Movable Type 9 or later.": "mtb（Movable Type Builder CLI）をこの Movable Type に管理画面から接続します。サインインして許可するだけで mtb のサインインが完了し、Webサービスパスワードは不要です。Movable Type 9 以上が必要です。"
+    "mtb Connect requires Movable Type 9 or later and does nothing on this version ([_1]). Upgrade Movable Type to 9 or later, or remove this plugin.": "mtb Connect は Movable Type 9 以上が必要で、このバージョン（[_1]）では動作しません。Movable Type を 9 以上にアップグレードするか、このプラグインを削除してください。"
+    "Data API URL": "Data API の URL"
+    "mtb receives this URL after the user approves, and uses it to connect. Leave it empty to use the URL worked out from the Movable Type settings (shown greyed out). Set it when Movable Type is behind a reverse proxy or the Data API is served at another URL.": "ユーザーが接続を許可すると、mtb はこの URL を受け取って接続に使います。空欄の場合は、Movable Type の設定から求めた URL（薄い文字で表示）を使います。リバースプロキシの背後にある場合や、Data API を別の URL で提供している場合に設定してください。"
+    "Users": "利用できるユーザー"
+    "Who can connect mtb to this Movable Type. Only users who can sign in to the Data API are let through in any case.": "mtb をこの Movable Type に接続できるユーザーです。いずれの場合も、Data API へのサインインが許可されたユーザーだけが接続できます。"
+    "Allow all users": "すべてのユーザーに許可する"
+    "Sign-in names of the users allowed to connect mtb (one per line)": "mtb を接続できるユーザーのサインイン名（1行に1人）"
+    "(user not found; this line lets nobody in)": "（ユーザーが見つかりません。この行では誰も許可されません）"
+    "Connect mtb": "mtb の接続"
+    "Connect mtb to Movable Type": "mtb を Movable Type に接続"
+    "mtb is asking to connect to this Movable Type as you.": "mtb が、あなたとしてこの Movable Type に接続しようとしています。"
+    "Signed-in user": "サインイン中のユーザー"
+    "Computer": "接続するコンピューター"
+    "How it connects": "接続方法"
+    "mtb receives the result in your browser on this computer.": "このコンピューターのブラウザから mtb に結果を渡します。"
+    "A code is shown after you approve. Paste it into mtb.": "許可すると接続コードが表示されます。mtb に貼り付けてください。"
+    "mtb will be able to do through the Data API everything you can do in Movable Type, until you sign out with mtb auth logout.": "mtb auth logout でサインアウトするまで、mtb はあなたが Movable Type で実行できるすべての操作を、Data API を通じて実行できるようになります。"
+    "Approve only if you started this yourself just now with mtb. If someone sent you this link, do not approve it.": "ご自身で mtb を実行してこの画面を開いた場合にのみ許可してください。他人から送られてきたリンクの場合は許可しないでください。"
+    "Approve": "許可する"
+    "Cancel": "キャンセル"
+    "Approved. Paste this code into mtb.": "許可しました。この接続コードを mtb に貼り付けてください。"
+    "Paste this code only into the mtb you ran yourself. Do not give it to anyone: whoever has it can use Movable Type as you.": "このコードは、ご自身で実行した mtb にだけ貼り付けてください。他人には教えないでください。教えた相手が、あなたとして Movable Type を操作できるようになります。"
+    "The code expires in [_1] minutes and can be used only once.": "接続コードの有効期限は [_1] 分で、1回だけ使用できます。"
+    "Confirmation code": "確認コード"
+    "The connection code is sent to this site:": "接続コードを次のサイトに送ります:"
+    "Allowed callback URLs": "許可する戻り先の URL"
+    "Web services (such as mtb studio) that may receive the connection code directly after the user approves, one URL per line. Only exact matches are allowed; URLs with ? or # are not saved. Add only services you trust: the code is sent there. Leave it empty if mtb runs only on the users' own computers.": "許可したあとに接続コードを直接受け取ってよい Web サービス（mtb studio など）の URL を、1行に1つ入力します。完全に一致するものだけを許可し、? や # を含む URL は保存されません。接続コードが送られるので、信頼できるサービスだけを追加してください。mtb を利用者の手元の PC だけで使う場合は空のままにしてください。"
+    "Approve only if mtb shows the same code.": "mtb に同じコードが表示されている場合にだけ、許可してください。"
+    "Only system administrators can change these settings. Changes you make here are not saved.": "この設定を変更できるのはシステム管理者だけです。ここで変更しても保存されません。"
+    "Copy": "コピー"
+    "Copied": "コピーしました"
+    "Canceled. mtb was not connected. You can close this window.": "キャンセルしました。mtb は接続されていません。このウィンドウは閉じてかまいません。"
+    "This user is not allowed to connect mtb. Ask a system administrator (System > Plugins > mtb Connect > Settings).": "このユーザーには mtb の接続が許可されていません。システム管理者に依頼してください（システム > プラグイン > mtb Connect > 設定）。"
+    "This user is not allowed to sign in to the Data API. Ask a system administrator to grant the system permission to sign in to the Data API.": "このユーザーには Data API へのサインインが許可されていません。システム管理者に、システム権限「Data API へのサインイン」の付与を依頼してください。"
+    "The link is not valid ([_1]). Run the mtb command again to get a new link.": "リンクが正しくありません（[_1]）。mtb のコマンドをもう一度実行して、新しいリンクを開いてください。"
+    "User '[_1]' (ID:[_2]) approved connecting mtb ([_3]).": "ユーザー '[_1]' (ID:[_2]) が mtb（[_3]）の接続を許可しました。"
+    "User '[_1]' (ID:[_2]) connected mtb ([_3]) and signed in via data api.": "ユーザー '[_1]' (ID:[_2]) が mtb（[_3]）を接続し、Data API にサインインしました。"

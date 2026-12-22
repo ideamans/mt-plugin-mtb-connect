@@ -1,0 +1,7 @@
+{
+  "name": "mtbconnect-screenshots",
+  "private": true,
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

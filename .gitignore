@@ -1,0 +1,8 @@
+.DS_Store
+/dist/
+/e2e/work/
+/manual-test/bin/
+/manual-test/docker/mtb
+/manual-test/local-config/
+/manual-test/.shell/
+/manual-test/studio-mock/work/
