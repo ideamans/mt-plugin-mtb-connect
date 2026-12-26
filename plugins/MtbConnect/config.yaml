@@ -1,7 +1,7 @@
 id: MtbConnect
 name: mtb Connect
 key: MtbConnect
-version: 0.1.0
+version: 0.2.0
 description: '<__trans phrase="Connects mtb (Movable Type Builder CLI) to this Movable Type from the admin screen: sign in, approve, and mtb is signed in. No Web Services Password is needed. Requires Movable Type 9 or later.">'
 author_name: ideaman's Inc.
 author_link: https://www.ideamans.com/
@@ -24,8 +24,9 @@ settings:
   # Data API の URL。空なら MT の設定（CGIPath・DataAPIScript）から求める。許可した利用者に、引き換えの応答で渡す
   data_api_url:
     scope: system
-  # 許可する戻り先（Web サービスの callback）。1行に1つ・完全一致
+  # 許可する戻り先（Web サービスの callback）。1行に1つ・完全一致。既定は mtb studio（Settings.pm の $MTB_STUDIO_CALLBACK と揃える）
   allowed_callbacks:
+    default: https://studio.mtbcli.com/connect/callback
     scope: system
 system_config_template:
   code: $MtbConnect::MtbConnect::Settings::config_template
@@ -62,7 +63,7 @@ l10n_lexicon:
     "Confirmation code": "確認コード"
     "The connection code is sent to this site:": "接続コードを次のサイトに送ります:"
     "Allowed callback URLs": "許可する戻り先の URL"
-    "Web services (such as mtb studio) that may receive the connection code directly after the user approves, one URL per line. Only exact matches are allowed; URLs with ? or # are not saved. Add only services you trust: the code is sent there. Leave it empty if mtb runs only on the users' own computers.": "許可したあとに接続コードを直接受け取ってよい Web サービス（mtb studio など）の URL を、1行に1つ入力します。完全に一致するものだけを許可し、? や # を含む URL は保存されません。接続コードが送られるので、信頼できるサービスだけを追加してください。mtb を利用者の手元の PC だけで使う場合は空のままにしてください。"
+    "Web services that may receive the connection code directly after the user approves, one URL per line. Only exact matches are allowed; URLs with ? or # are not saved. Add only services you trust: the code is sent there. The default is mtb studio ([_1]), a web service by ideaman's Inc. for working on Movable Type with an AI agent; it checks that the approval comes from the browser that started the connection. Remove it to stop connections from mtb studio. Leave the list empty if mtb runs only on the users' own computers.": "ユーザーが許可したあとに接続コードを直接受け取ってよい Web サービスの URL を、1行に1つ入力します。完全に一致するものだけを許可し、? や # を含む URL は保存されません。接続コードが送られるので、信頼できるサービスだけを追加してください。既定値は mtb studio（[_1]）です。mtb studio は、AI エージェントと Movable Type を操作するための、アイデアマンズ株式会社の Web サービスで、許可したブラウザが接続を始めたブラウザと同じかを確かめます。mtb studio からの接続を止めるには、この行を削除してください。mtb を利用者の手元の PC だけで使う場合は空にしてください。"
     "Approve only if mtb shows the same code.": "mtb に同じコードが表示されている場合にだけ、許可してください。"
     "Only system administrators can change these settings. Changes you make here are not saved.": "この設定を変更できるのはシステム管理者だけです。ここで変更しても保存されません。"
     "Copy": "コピー"

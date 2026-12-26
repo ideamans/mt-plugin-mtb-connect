@@ -21,6 +21,9 @@ check() { if eval "$2"; then ok "$1"; else ng "$1"; fi; }
 qv() { python3 -c "import urllib.parse,sys;print(urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query).get(sys.argv[2],[''])[0])" "$1" "$2"; }
 magic() { grep -o 'name="magic_token" value="[0-9a-zA-Z]*' "$1" | head -1 | sed 's/.*value="//'; }
 cfg() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $p=MT->component("MtbConnect"); $p->set_config_value($ARGV[0],$ARGV[1],"system")' "$1" "$2"; }
+# 設定を消して既定値に戻す（一度も保存していない状態と同じ）
+cfgdel() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $p=MT->component("MtbConnect"); my $d=$p->get_config_obj("system"); my $h=$d->data||{}; delete $h->{$ARGV[0]}; $d->data($h); $d->save' "$1"; }
+getcb() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $c=MT->component("MtbConnect")->get_config_hash("system"); print $c->{allowed_callbacks}//""'; }
 # サインイン（ログイン画面が引き継いだ値を、そのまま送り直す）。$1=jar $2=ユーザー $3=パスワードのファイル $4=許可の URL
 signin() {
   local args=() k
@@ -102,7 +105,27 @@ pkce; for bad in 'https://studio.example.com/connect/callback/' 'https://studio.
 done
 check "mtb は ? を含む戻り先を受け付けない" "! ./mtb auth login --profile mc --callback-url '$CB?x=1' --state '$ST' > /dev/null 2>&1"
 check "mtb は短い state を受け付けない" "! ./mtb auth login --profile mc --callback-url '$CB' --state short > /dev/null 2>&1"
+cfgdel allowed_callbacks
+
+echo "== 許可する戻り先の既定値は mtb studio（studio.mtbcli.com）"
+SCB=https://studio.mtbcli.com/connect/callback
+enc() { python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=''))" "$1"; }
+pkce; SURL="$(authurl "$CH")&callback=$(enc "$SCB")&state=$ST"
+curl -s -b jar "$SURL" -o studio.html
+check "既定値のままなら studio の戻り先で許可画面を出し、送り先のホストを示す" "grep -q '<strong>studio.mtbcli.com</strong>' studio.html && grep -q 'name=\"approve\"' studio.html"
+loc=$(press jar "$SURL" approve -o /dev/null -w '%{redirect_url}')
+check "許可すると studio の戻り先へ code と state を付けて戻す" "echo '$loc' | grep -q '^$SCB?code=mtbc-.*state=$ST'"
+for bad in 'https://studio.mtbcli.com/connect/callback/' 'https://studio.mtbcli.com/other' 'http://studio.mtbcli.com/connect/callback' 'https://studio.mtbcli.com.evil.example/connect/callback'; do
+  curl -s -b jar "$(authurl "$CH")&callback=$(enc "$bad")&state=$ST" -o bad.html
+  check "studio でも完全一致でなければ拒否: $bad" "grep -q 'リンクが正しくありません（callback）' bad.html"
+done
 cfg allowed_callbacks ''
+curl -s -b jar "$SURL" -o studio.html
+check "許可する戻り先を空にすると studio の戻り先も拒否" "grep -q 'リンクが正しくありません（callback）' studio.html"
+cfgdel allowed_callbacks
+curl -s -b jar "$B?__mode=cfg_plugins&blog_id=0" -o cfgp.html
+check "設定画面の許可する戻り先に、既定値の studio の URL が入っている" "grep -q 'name=\"allowed_callbacks\"[^>]*>$SCB<' cfgp.html"
+check "設定画面の説明に既定値の studio の URL を出す（%s のまま出さない）" "grep -q 'mtb studio（${SCB}）' cfgp.html && ! grep -q '（%s）' cfgp.html"
 
 echo "== 引き換えの守り"
 pkce; C=$(press jar "$(authurl "$CH")" approve | code_in)
@@ -148,18 +171,21 @@ echo "== 設定はシステム管理者だけ"
 P=pm$RANDOM; python3 -c "import secrets;print(secrets.token_urlsafe(16),end='')" > pm.pw; chmod 600 pm.pw
 python3 -c "import json;print(json.dumps({'name':'$P','displayName':'PM','email':'$P@example.com','password':open('pm.pw').read(),'systemPermissions':['sign_in_cms','manage_plugins']}))" > pm.json
 PM_ID=$(./mtb users create --user @pm.json --fields id --extract id 2>/dev/null); rm -f pm.json
-saveconf() { # $1=jar $2=ユーザー $3=パスワードのファイル $4=data_api_url
+saveconf() { # $1=jar $2=ユーザー $3=パスワードのファイル $4=data_api_url $5=allowed_callbacks
   rm -f "$1"; curl -s -c "$1" -b "$1" "$B" -o /dev/null
   printf %s "$(cat "$3")" | curl -s -c "$1" -b "$1" -H 'Sec-Fetch-Site: same-origin' --data-urlencode "username=$2" --data-urlencode "password@-" "$B" -o /dev/null
   curl -s -c "$1" -b "$1" "$B?__mode=cfg_plugins&blog_id=0" -o cfgp.html
   curl -s -c "$1" -b "$1" -H 'Sec-Fetch-Site: same-origin' --data-urlencode "__mode=save_plugin_config" --data-urlencode "plugin_sig=MtbConnect" \
-    --data-urlencode "magic_token=$(magic cfgp.html)" --data-urlencode "data_api_url=$4" --data-urlencode "all_users=1" "$B" -o /dev/null
+    --data-urlencode "magic_token=$(magic cfgp.html)" --data-urlencode "data_api_url=$4" --data-urlencode "allowed_callbacks=$5" --data-urlencode "all_users=1" "$B" -o /dev/null
 }
 getcfg() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $c=MT->component("MtbConnect")->get_config_hash("system"); print $c->{data_api_url}//""'; }
-saveconf jpm "$P" pm.pw https://evil.example/mt-data-api.cgi
+saveconf jpm "$P" pm.pw https://evil.example/mt-data-api.cgi https://evil.example/cb
 check "プラグインの管理の権限だけでは Data API の URL を変えられない" "[ -z \"\$(getcfg)\" ]"
-saveconf jadm admin "$SECRET" https://api.example.com/mt-data-api.cgi
+check "プラグインの管理の権限だけでは許可する戻り先も変えられない" "[ \"\$(getcb)\" = $SCB ]"
+saveconf jadm admin "$SECRET" https://api.example.com/mt-data-api.cgi ''
 check "システム管理者は変えられる" "[ \"\$(getcfg)\" = https://api.example.com/mt-data-api.cgi ]"
+check "システム管理者が studio の行を消して保存すると、許可する戻り先は空になる" "[ -z \"\$(getcb)\" ]"
+cfgdel allowed_callbacks
 cfg data_api_url ''
 ./mtb users delete "$PM_ID" --yes > /dev/null 2>&1
 

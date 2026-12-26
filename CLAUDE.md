@@ -40,6 +40,10 @@ Webサービスパスワードを使わない。設計の経緯は harness の `
 - **確認コード（`Code::verify_code`）は mtb の `api.VerifyCode` と同じ計算。** 片方だけ変えると一致しなくなる（両方のテストが
   同じ入力 → `RCTN-CQQC` を見ている）。**色も揃える**: 許可画面の札（`tmpl/authorize.tmpl`）と mtb の端末の札
   （`internal/prompt/theme.go` の `VerifyCodeBackground`・`VerifyCodeForeground`）は同じ黄色。同じ色の札を見比べることで、何を照らし合わせるのかが伝わる
+- **許可する戻り先（`allowed_callbacks`）の既定値は mtb studio の戻り先（`https://studio.mtbcli.com/connect/callback`）**（0.2.0〜・2026-12-26 決定。別のチェックボックスは作らず既定値にした）。
+  システム管理者が行を消せば信頼しない。0.1.0 で一度設定を保存した MT は空で保存されているので、既定値は入らない。
+  これも完全一致。**studio が state をブラウザのセッションに結び付けて照合することが前提**なので、studio 側の実装でこれを外さない。
+  studio の戻り先の URL を変えるときは `config.yaml` の default・`Settings.pm` の `$MTB_STUDIO_CALLBACK`・e2e を一緒に直して、プラグインを出し直す
 - **Web サービスの戻り先（`allowed_callbacks`）は完全一致だけ。** 前方一致やホストだけの一致にしない。リンクを作る人が戻り先を
   選べると、他人に許可させたリンクの接続コードが自動で届く。受け取る側（studio）は state を始めたブラウザのセッションに結び付けて
   確かめる（`manual-test/studio-mock/server.py`。プラグインからは確かめられないので README の守りに書いてある）

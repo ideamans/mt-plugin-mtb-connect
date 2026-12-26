@@ -42,6 +42,12 @@ sub allowed_callbacks {
     grep { $_ =~ $CALLBACK_URL_RE } _user_lines( ref $v ? '' : $v );
 }
 
+# 既定値は mtb studio（アイデアマンズが運営する Web サービス）の戻り先（config.yaml の allowed_callbacks の default）。
+# システム管理者が消せば信頼しない。既定に入れてよい理由: 接続コードが届くのは studio で、studio は state を接続を始めたブラウザの
+# セッションに結び付けて照合する。他人が自分の studio で始めたリンクを許可させられても、許可した人のブラウザにはそのセッションが無いので、
+# コードは捨てられる。照合はホストだけでなく URL の完全一致
+our $MTB_STUDIO_CALLBACK = 'https://studio.mtbcli.com/connect/callback';
+
 sub callback_allowed {
     my ($url) = @_;
     return 0 unless defined $url && length $url;
@@ -65,6 +71,7 @@ sub save_config_filter {
         my $cur = _config();
         %$data = map { $_ => $cur->{$_} } qw(all_users allowed_users allowed_user_ids data_api_url allowed_callbacks);
         $data->{all_users} = 1 unless defined $data->{all_users};
+        $data->{allowed_callbacks} = $MTB_STUDIO_CALLBACK unless defined $data->{allowed_callbacks};
         return 1;
     }
     my $url = defined $data->{data_api_url} && !ref $data->{data_api_url} ? $data->{data_api_url} : '';
@@ -79,7 +86,7 @@ sub save_config_filter {
         push @ids, $u->id if $u;
     }
     $data->{allowed_user_ids} = \@ids;
-    $data->{all_users} = $data->{all_users} ? 1 : 0;
+    $data->{all_users}        = $data->{all_users}        ? 1 : 0;
     1;
 }
 
@@ -116,7 +123,7 @@ sub config_template {
         $all ? ' checked="checked"' : '';
     $out .= sprintf qq{<div id="mtbconnect-users"%s><label for="mtbconnect-allowed-users" class="mt-2"><__trans phrase="Sign-in names of the users allowed to connect mtb (one per line)"></label><textarea class="form-control" id="mtbconnect-allowed-users" name="allowed_users" rows="5">%s</textarea>%s</div>\n},
         $all ? ' style="display:none"' : '', $h->( join "\n", @lines ), $list ? qq{<ul class="mt-2 mb-0">$list</ul>} : '';
-    $out .= qq{<h4 class="mt-4 mb-1"><__trans phrase="Allowed callback URLs"></h4>\n<p class="text-muted"><__trans phrase="Web services (such as mtb studio) that may receive the connection code directly after the user approves, one URL per line. Only exact matches are allowed; URLs with ? or # are not saved. Add only services you trust: the code is sent there. Leave it empty if mtb runs only on the users' own computers."></p>\n};
+    $out .= sprintf qq{<h4 class="mt-4 mb-1"><__trans phrase="Allowed callback URLs"></h4>\n<p class="text-muted"><__trans phrase="Web services that may receive the connection code directly after the user approves, one URL per line. Only exact matches are allowed; URLs with ? or # are not saved. Add only services you trust: the code is sent there. The default is mtb studio ([_1]), a web service by ideaman's Inc. for working on Movable Type with an AI agent; it checks that the approval comes from the browser that started the connection. Remove it to stop connections from mtb studio. Leave the list empty if mtb runs only on the users' own computers." params="%s"></p>\n}, $h->($MTB_STUDIO_CALLBACK);
     $out .= sprintf qq{<div class="form-group"><textarea class="form-control" id="mtbconnect-allowed-callbacks" name="allowed_callbacks" rows="3" placeholder="https://studio.example.com/connect/callback">%s</textarea></div>\n},
         $h->( join "\n", allowed_callbacks() );
     $out .= <<'HTML';

@@ -5,7 +5,7 @@
 #
 # 前提: mt-launcher のインスタンス mtb-connect（localhost:8093）が動いていること。隣の ../mtb をビルドして使う。
 # 撮影用の架空のユーザー hanako（山田 花子）を作り、そのユーザーで許可する（パスワードは毎回作り直し、どこにも残さない）。
-# プラグインの設定は撮影の前に既定（全員に許可・Data API の URL 空・戻り先なし）へ戻し、終わっても戻したままにする。
+# プラグインの設定は撮影の前に既定（全員に許可・Data API の URL 空・戻り先は既定値の mtb studio）へ戻し、終わっても戻したままにする。
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
@@ -25,7 +25,8 @@ python3 -c "import secrets;print(secrets.token_urlsafe(16),end='')" > "$USER_PW"
 docker cp "$HERE/demo-user.pl" "$CONTAINER:/tmp/demo-user.pl" >/dev/null
 docker exec -i -w /mt "$CONTAINER" perl -I/mt/lib -I/mt/extlib /tmp/demo-user.pl < "$USER_PW" >/dev/null
 cfg() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; MT->component("MtbConnect")->set_config_value($ARGV[0],$ARGV[1],"system")' "$1" "$2"; }
-cfg all_users 1; cfg data_api_url ''; cfg allowed_callbacks ''
+cfgdel() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $d=MT->component("MtbConnect")->get_config_obj("system"); my $h=$d->data||{}; delete $h->{$ARGV[0]}; $d->data($h); $d->save' "$1"; }
+cfg all_users 1; cfg data_api_url ''; cfgdel allowed_callbacks
 
 (cd "$HARNESS/mtb" && go build -o "$WORK/mtb" ./cmd/mtb)
 export MTB_LANG=ja MTB_LOG=off MTB_AUDIT_LOG=off TERM=xterm-256color COLORTERM=truecolor
