@@ -1,13 +1,13 @@
 id: MtbConnect
 name: mtb Connect
 key: MtbConnect
-version: 0.2.0
+version: 0.2.1
 description: '<__trans phrase="Connects mtb (Movable Type Builder CLI) to this Movable Type from the admin screen: sign in, approve, and mtb is signed in. No Web Services Password is needed. Requires Movable Type 9 or later.">'
 author_name: ideaman's Inc.
 author_link: https://www.ideamans.com/
 plugin_link: https://github.com/ideamans/mt-plugin-mtb-connect
 
-# MT 9 未満では何も登録しない（エンドポイントも画面も）。説明文だけを「MT 9 以上に上げてください」に替える。
+# MT 9 未満では口も画面も登録しない。説明文だけを「MT 9 以上に上げてください」に替える。
 # 判定と登録の中身は lib/MtbConnect/Plugin.pm（applications をコードで返す）。
 # （applications そのものをコードにすると、MT 本体がハッシュとして読む箇所で落ちる。1段下をコードにする）
 applications:
@@ -33,6 +33,7 @@ system_config_template:
 
 callbacks:
   save_config_filter.MtbConnect: $MtbConnect::MtbConnect::Settings::save_config_filter
+  MT::App::CMS::pre_run: $MtbConnect::MtbConnect::Settings::guard_reset
 
 l10n_lexicon:
   ja:

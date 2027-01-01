@@ -9,6 +9,8 @@ use strict;
 use warnings;
 use MtbConnect::Code;
 use MtbConnect::Settings;
+use MtbConnect::Shared::Url;
+use MtbConnect::Shared::Users;
 
 sub plugin { MT->component('MtbConnect') }
 
@@ -24,9 +26,8 @@ sub exchange {
     MtbConnect::Code::pkce_ok( $a{verifier}, $data->{code_challenge} )
         or return ( undef, 'The connection code was not issued to this client (codeVerifier does not match).', 401 );
 
-    require MT::Author;
-    my $author = MT->model('author')->load( { id => $data->{author_id}, type => MT::Author::AUTHOR() } );
-    return ( undef, 'Invalid login', 401 ) if !$author || !$author->is_active || $author->locked_out;
+    my $author = MtbConnect::Shared::Users::active( $data->{author_id} );
+    return ( undef, 'Invalid login', 401 ) unless $author;
     return ( undef,
         'This user is not allowed to sign in to the Data API. Ask a system administrator to grant the system permission to sign in to the Data API.',
         403 )
@@ -85,19 +86,8 @@ sub data_api_url {
     my ($base) = @_;
     my $set = MtbConnect::Settings::data_api_url();
     return $set if length $set;
-    my $url = _join( $base, MT->config->CGIPath, MT->config->DataAPIScript );
-    $url =~ $MtbConnect::Settings::URL_RE ? $url : '';
-}
-
-sub _join {
-    my ( $base, $path, $script ) = @_;
-    $path = '/' unless defined $path && length $path;
-    $path .= '/' unless $path =~ m{/\z};
-    $path .= $script;
-    return $path if $path =~ m{\Ahttps?://}i;
-    $base = '' unless defined $base;
-    $base =~ s{/+\z}{};
-    $base . $path;
+    my $url = MtbConnect::Shared::Url::join_script( $base, MT->config->CGIPath, MT->config->DataAPIScript );
+    MtbConnect::Shared::Url::valid($url) ? $url : '';
 }
 
 1;

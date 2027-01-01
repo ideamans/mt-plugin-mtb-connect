@@ -14,10 +14,10 @@ package MtbConnect::CMS;
 # 許可は magic_token 付きの POST だけで行う。
 use strict;
 use warnings;
-use MT::Util ();
 use MtbConnect::Code;
 use MtbConnect::Settings;
 use MtbConnect::Session;
+use MtbConnect::Shared::Approval;
 
 # 戻り先はループバックの IP だけ（localhost は名前解決で別の先へ向けられることがある。RFC 8252 も IP を勧める）
 our $CALLBACK_RE = qr{\Ahttp://(?:127\.0\.0\.1|\[::1\]):(\d{1,5})(/[A-Za-z0-9._~/-]*)?\z};
@@ -67,11 +67,6 @@ sub _page {
     $app->build_page( $tmpl, $param );
 }
 
-sub _callback_url {
-    my ( $callback, %q ) = @_;
-    $callback . '?' . join '&', map { $_ . '=' . MT::Util::encode_url( $q{$_} ) } grep { defined $q{$_} && length $q{$_} } sort keys %q;
-}
-
 sub authorize {
     my ($app) = @_;
     my $user = $app->user or return $app->error('Invalid login');
@@ -104,17 +99,10 @@ sub authorize {
             'This user is not allowed to connect mtb. Ask a system administrator (System > Plugins > mtb Connect > Settings).') } );
     }
 
-    # 許可・取りやめは「ボタンの値」と「magic_token の一致」が揃った POST だけ。
-    # MT 本体の validate_magic は使わない: サインインした直後の POST（サインイン画面がこのモードの値を
-    # 引き継いで送り直すもの）を、それだけで通してしまう。それでは許可画面を見ないまま許可したことになる
-    my $action = length _p( $app, 'approve' ) ? 'approve' : length _p( $app, 'cancel' ) ? 'cancel' : '';
-    if ( $app->request_method eq 'POST' && $action && !length _p( $app, 'password' ) ) {
-        my $token = _p( $app, 'magic_token' );
-        unless ( length $token && $token eq ( $app->current_magic || '' ) ) {
-            return _page( $app, \%param );    # 古いフォーム・別のサイトからの送信。許可画面を出し直す
-        }
+    # 許可・取りやめは「ボタンの値」と「magic_token の一致」が揃った POST だけ。古いフォームや別のサイトからの送信なら、許可画面を出し直す
+    if ( my $action = MtbConnect::Shared::Approval::action($app) ) {
         if ( $action eq 'cancel' ) {
-            return $app->redirect( _callback_url( $p{callback}, error => 'access_denied', state => $p{state} ) )
+            return $app->redirect( MtbConnect::Shared::Approval::back_url( $p{callback}, error => 'access_denied', state => $p{state} ) )
                 if $param{loopback};
             return _page( $app, { %param, canceled => 1 } );
         }
@@ -133,7 +121,7 @@ sub authorize {
                 category => 'login_user',
             }
         );
-        return $app->redirect( _callback_url( $p{callback}, code => $code, state => $p{state} ) )
+        return $app->redirect( MtbConnect::Shared::Approval::back_url( $p{callback}, code => $code, state => $p{state} ) )
             if $param{loopback};
         return _page( $app, { %param, code => $code } );
     }

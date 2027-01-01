@@ -7,44 +7,25 @@ package MtbConnect::Code;
 # - PKCE（S256）で、コードを求めた mtb だけが引き換えられる。画面に出たコードが漏れても、それだけでは使えない
 use strict;
 use warnings;
-use Digest::SHA qw(sha256 sha256_hex);
-use MIME::Base64 qw(encode_base64url);
-use Crypt::URandom ();
+use Digest::SHA qw(sha256);
+use MtbConnect::Shared::Token;
 
 use constant KIND => 'MC';
 use constant TTL  => 300;
 
 our $CODE_RE      = qr/\Amtbc-[A-Za-z0-9_-]{32}\z/;
-our $CHALLENGE_RE = qr/\A[A-Za-z0-9_-]{43}\z/;
-our $VERIFIER_RE  = qr/\A[A-Za-z0-9._~-]{43,128}\z/;
+our $CHALLENGE_RE = $MtbConnect::Shared::Token::CHALLENGE_RE;
 
 sub create {
     my (%a) = @_;
-    require MT::Session;
-    MT::Session->purge( KIND, TTL );    # 引き換えられずに残ったものを掃除する
-    my $code = 'mtbc-' . encode_base64url( Crypt::URandom::urandom(24) );
-    my $s    = MT::Session->new;
-    $s->id( sha256_hex($code) );
-    $s->kind(KIND);
-    $s->start(time);
-    $s->duration( time + TTL );
-    $s->set( author_id      => $a{author_id} );
-    $s->set( code_challenge => $a{code_challenge} );
-    $s->set( client         => $a{client} );
-    $s->save or die $s->errstr;
-    $code;
+    MtbConnect::Shared::Token::issue( KIND, TTL, 'mtbc-', 24, map { $_ => $a{$_} } qw(author_id code_challenge client) );
 }
 
-# 引き換える。有効なら中身（author_id・code_challenge・client）を返し、記録は消す
+# 引き換える。有効なら中身（author_id・code_challenge・client）を返し、記録は消す。同時に来ても通るのは1人だけ
 sub consume {
     my ($code) = @_;
     return undef unless defined $code && !ref $code && $code =~ $CODE_RE;
-    require MT::Session;
-    my $s = MT::Session->load( { id => sha256_hex($code), kind => KIND } ) or return undef;
-    my %d = map { $_ => scalar $s->get($_) } qw(author_id code_challenge client);
-    my $fresh = $s->start + TTL >= time;
-    $s->remove;
-    $fresh ? \%d : undef;
+    MtbConnect::Shared::Token::consume( KIND, TTL, $code, qw(author_id code_challenge client) );
 }
 
 # 確認コード（XXXX-XXXX）。code_challenge から mtb と同じ計算で作り、許可画面と mtb の端末の両方に出す。
@@ -60,11 +41,6 @@ sub verify_code {
     substr( $s, 0, 4 ) . '-' . substr( $s, 4, 4 );
 }
 
-sub pkce_ok {
-    my ( $verifier, $challenge ) = @_;
-    return 0 unless defined $verifier && !ref $verifier && $verifier =~ $VERIFIER_RE;
-    return 0 unless defined $challenge && $challenge =~ $CHALLENGE_RE;
-    encode_base64url( sha256($verifier) ) eq $challenge ? 1 : 0;
-}
+sub pkce_ok { MtbConnect::Shared::Token::pkce_ok(@_) }
 
 1;

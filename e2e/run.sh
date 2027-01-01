@@ -182,6 +182,14 @@ getcfg() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt";
 saveconf jpm "$P" pm.pw https://evil.example/mt-data-api.cgi https://evil.example/cb
 check "プラグインの管理の権限だけでは Data API の URL を変えられない" "[ -z \"\$(getcfg)\" ]"
 check "プラグインの管理の権限だけでは許可する戻り先も変えられない" "[ \"\$(getcb)\" = $SCB ]"
+cfg all_users 0
+resetconf() { curl -s -c "$1" -b "$1" "$B?__mode=cfg_plugins&blog_id=0" -o cfgp.html; curl -s -c "$1" -b "$1" -H 'Sec-Fetch-Site: same-origin' --data-urlencode "__mode=reset_plugin_config" --data-urlencode "plugin_sig=MtbConnect" --data-urlencode "magic_token=$(magic cfgp.html)" "$B" -o reset.html; }
+getall() { docker exec "$CONTAINER" perl -I/mt/lib -I/mt/extlib -e 'chdir "/mt"; use MT; MT->new; my $c=MT->component("MtbConnect")->get_config_hash("system"); print $c->{all_users}//"既定"'; }
+resetconf jpm
+check "プラグインの管理の権限だけでは設定を初期化できない（使えるユーザーの制限が外れない）" "[ -n \"\$(magic cfgp.html)\" ] && [ \"\$(getall)\" = 0 ]"
+saveconf jadm0 admin "$SECRET" '' ''
+cfg all_users 0; resetconf jadm0
+check "システム管理者は初期化できる" "[ \"\$(getall)\" = 1 ]"
 saveconf jadm admin "$SECRET" https://api.example.com/mt-data-api.cgi ''
 check "システム管理者は変えられる" "[ \"\$(getcfg)\" = https://api.example.com/mt-data-api.cgi ]"
 check "システム管理者が studio の行を消して保存すると、許可する戻り先は空になる" "[ -z \"\$(getcb)\" ]"
