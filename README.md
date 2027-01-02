@@ -1,6 +1,6 @@
 # mtb Connect（MtbConnect）
 
-[mtb](https://www.mtbcli.com/)（Movable Type Builder CLI）を、Movable Type の管理画面で **「許可」するだけで**接続する
+[mtb](https://www.mtbcli.com/)（Movable Type Builder）を、Movable Type の管理画面で **「許可」するだけで**接続する
 無料のプラグインです。**Webサービスパスワードを発行・控える必要がなくなります。**
 
 ![mtb profile add で mtb Connect を使って登録する](https://www.mtbcli.com/images/connect/profile-add.webp)
